@@ -102,129 +102,128 @@
 Главный результат работы — я не только познакомился с отдельными инструментами, но и собрал из них работающую локальную схему: Elasticsearch хранит логи, Kibana позволяет исследовать их, ILM автоматизирует ротацию индексов, а Prometheus и Grafana обеспечивают наблюдение за состоянием Elasticsearch.
 
 Отдельно я закрепил навыки работы с Grafana через UI. Теперь мне понятнее, как самостоятельно создавать панели мониторинга и правила алертинга, а также как выбирать метрики, которые действительно помогают обнаруживать потенциальные проблемы системы.
-
 ## Скриншоты выполненной работы
 
-Все изображения размещены в каталоге `screenshots/` рядом с этим README. Иллюстрации подключены относительными Markdown-ссылками, поэтому они будут отображаться при просмотре README в репозитории или после распаковки архива при условии сохранения структуры каталогов.
+Все изображения находятся в папке `screenshots/`. Названия файлов сохранены точно такими, какими они были в исходном архиве. Изображения подключены относительными Markdown-путями.
 
 ### Развёртывание и проверка Elasticsearch
 
-**01 elasticsearch indices**
+**Скриншот 1**
 
-![01 elasticsearch indices](screenshots/01-elasticsearch-indices.jpg)
+![Скриншот 1](screenshots/Скриншот-20261204-143235.jpg)
 
-**02 elasticsearch ilm explain**
+**Скриншот 2**
 
-![02 elasticsearch ilm explain](screenshots/02-elasticsearch-ilm-explain.jpg)
+![Скриншот 2](screenshots/Скриншот-20261204-143335.jpg)
 
-**04 elasticsearch cluster info**
+**Скриншот 3**
 
-![04 elasticsearch cluster info](screenshots/04-elasticsearch-cluster-info.jpg)
+![Скриншот 3](screenshots/Скриншот-20261204-143356.jpg)
+
+**Скриншот 4**
+
+![Скриншот 4](screenshots/Скриншот-20261204-143626.jpg)
+
+**Скриншот 5**
+
+![Скриншот 5](screenshots/Скриншот-20261204-143707.jpg)
 
 ### Подготовка логов, поиск и Kibana
 
-**03 kibana data view**
+**Скриншот 6**
 
-![03 kibana data view](screenshots/03-kibana-data-view.jpg)
+![Скриншот 6](screenshots/Скриншот-20261204-143908.jpg)
 
-**05 index mapping and count**
+**Скриншот 7**
 
-![05 index mapping and count](screenshots/05-index-mapping-and-count.jpg)
+![Скриншот 7](screenshots/Скриншот-20261204-143930.jpg)
 
-**06 generated json logs**
+**Скриншот 8**
 
-![06 generated json logs](screenshots/06-generated-json-logs.jpg)
+![Скриншот 8](screenshots/Скриншот-20261204-143942.jpg)
 
-**07 search and filter queries**
+**Скриншот 9**
 
-![07 search and filter queries](screenshots/07-search-and-filter-queries.jpg)
+![Скриншот 9](screenshots/Скриншот-20261204-144149.jpg)
 
-**08 trace id query**
+**Скриншот 10**
 
-![08 trace id query](screenshots/08-trace-id-query.jpg)
+![Скриншот 10](screenshots/Скриншот-20261204-144531.jpg)
 
-**09 aggregation by level**
+**Скриншот 11**
 
-![09 aggregation by level](screenshots/09-aggregation-by-level.jpg)
+![Скриншот 11](screenshots/Скриншот-20261204-144604.jpg)
 
-**10 kibana discover logs**
+**Скриншот 12**
 
-![10 kibana discover logs](screenshots/10-kibana-discover-logs.jpg)
-
-**11 kibana discover timeline**
-
-![11 kibana discover timeline](screenshots/11-kibana-discover-timeline.jpg)
-
-**12 kibana logs by level visualization**
-
-![12 kibana logs by level visualization](screenshots/12-kibana-logs-by-level-visualization.jpg)
+![Скриншот 12](screenshots/Скриншот-20261204-145034.jpg)
 
 ### ILM и rollover
 
-**13 ilm policy setup**
+**Скриншот 13**
 
-![13 ilm policy setup](screenshots/13-ilm-policy-setup.jpg)
+![Скриншот 13](screenshots/Скриншот-20261204-145216.jpg)
 
-**14 index template setup**
+**Скриншот 14**
 
-![14 index template setup](screenshots/14-index-template-setup.jpg)
+![Скриншот 14](screenshots/Скриншот-20261204-145227.jpg)
 
-**15 rollover alias setup**
+**Скриншот 15**
 
-![15 rollover alias setup](screenshots/15-rollover-alias-setup.jpg)
+![Скриншот 15](screenshots/Скриншот-20261204-145236.jpg)
 
-**16 ilm policy details**
+**Скриншот 16**
 
-![16 ilm policy details](screenshots/16-ilm-policy-details.jpg)
+![Скриншот 16](screenshots/Скриншот-20261204-145244.jpg)
 
-**17 ilm template details**
+**Скриншот 17**
 
-![17 ilm template details](screenshots/17-ilm-template-details.jpg)
+![Скриншот 17](screenshots/Скриншот-20261204-145252.jpg)
 
-**21 rollover alias check**
+**Скриншот 21**
 
-![21 rollover alias check](screenshots/21-rollover-alias-check.jpg)
+![Скриншот 21](screenshots/Скриншот-20261204-145628.jpg)
 
-**22 rollover indices check**
+**Скриншот 22**
 
-![22 rollover indices check](screenshots/22-rollover-indices-check.jpg)
+![Скриншот 22](screenshots/Скриншот-20261204-150301.jpg)
 
 ### Мониторинг Prometheus и Grafana
 
-**18 docker compose monitoring services**
+**Скриншот 18**
 
-![18 docker compose monitoring services](screenshots/18-docker-compose-monitoring-services.jpg)
+![Скриншот 18](screenshots/Скриншот-20261204-145523.jpg)
 
-**19 prometheus configuration**
+**Скриншот 19**
 
-![19 prometheus configuration](screenshots/19-prometheus-configuration.jpg)
+![Скриншот 19](screenshots/Скриншот-20261204-145531.jpg)
 
-**20 prometheus targets**
+**Скриншот 20**
 
-![20 prometheus targets](screenshots/20-prometheus-targets.jpg)
+![Скриншот 20](screenshots/Скриншот-20261204-145614.jpg)
 
-**23 prometheus elasticsearch metrics**
+**Скриншот 23**
 
-![23 prometheus elasticsearch metrics](screenshots/23-prometheus-elasticsearch-metrics.jpg)
+![Скриншот 23](screenshots/Скриншот-20261204-151200.jpg)
 
-**24 grafana monitoring dashboard**
+**Скриншот 24**
 
-![24 grafana monitoring dashboard](screenshots/24-grafana-monitoring-dashboard.jpg)
+![Скриншот 24](screenshots/Скриншот-20261204-151947.jpg)
 
 ### Правила оповещения Grafana
 
-**25 alert high jvm heap**
+**Скриншот 25**
 
-![25 alert high jvm heap](screenshots/25-alert-high-jvm-heap.jpg)
+![Скриншот 25](screenshots/Скриншот-20261204-152232.jpg)
 
-**26 grafana alert rules list**
+**Скриншот 26**
 
-![26 grafana alert rules list](screenshots/26-grafana-alert-rules-list.jpg)
+![Скриншот 26](screenshots/Скриншот-20261204-152415.jpg)
 
-**27 alert unassigned shards**
+**Скриншот 27**
 
-![27 alert unassigned shards](screenshots/27-alert-unassigned-shards.jpg)
+![Скриншот 27](screenshots/Скриншот-20261204-152421.jpg)
 
-**28 alert high cpu**
+**Скриншот 28**
 
-![28 alert high cpu](screenshots/28-alert-high-cpu.jpg)
+![Скриншот 28](screenshots/Скриншот-20261204-152429.jpg)
