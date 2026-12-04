@@ -1,0 +1,60 @@
+{"index":{"_index":"app-logs"}}
+{"message":"User successfully authenticated","timestamp":"2026-12-04T11:39:13.1930763Z","level":"INFO","service":"auth-service","trace_id":"trace-001"}
+{"index":{"_index":"app-logs"}}
+{"message":"GET /api/users returned 200 OK","timestamp":"2026-12-04T11:34:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-002"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database connection timeout","timestamp":"2026-12-04T11:29:13.1930763Z","level":"ERROR","service":"database-service","trace_id":"trace-003"}
+{"index":{"_index":"app-logs"}}
+{"message":"Multiple failed login attempts detected","timestamp":"2026-12-04T11:24:13.1930763Z","level":"WARN","service":"auth-service","trace_id":"trace-004"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment processed successfully","timestamp":"2026-12-04T11:19:13.1930763Z","level":"INFO","service":"payment-service","trace_id":"trace-005"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment gateway unavailable","timestamp":"2026-12-04T11:14:13.1930763Z","level":"ERROR","service":"payment-service","trace_id":"trace-006"}
+{"index":{"_index":"app-logs"}}
+{"message":"POST /api/orders returned 201 Created","timestamp":"2026-12-04T11:09:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-007"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database query execution took too long","timestamp":"2026-12-04T11:04:13.1930763Z","level":"WARN","service":"database-service","trace_id":"trace-008"}
+{"index":{"_index":"app-logs"}}
+{"message":"User session created","timestamp":"2026-12-04T10:59:13.1930763Z","level":"INFO","service":"auth-service","trace_id":"trace-009"}
+{"index":{"_index":"app-logs"}}
+{"message":"Internal server error occurred","timestamp":"2026-12-04T10:54:13.1930763Z","level":"ERROR","service":"api-service","trace_id":"trace-010"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database connection established","timestamp":"2026-12-04T10:49:13.1930763Z","level":"INFO","service":"database-service","trace_id":"trace-011"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment retry scheduled","timestamp":"2026-12-04T10:44:13.1930763Z","level":"WARN","service":"payment-service","trace_id":"trace-012"}
+{"index":{"_index":"app-logs"}}
+{"message":"GET /api/products returned 200 OK","timestamp":"2026-12-04T10:39:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-013"}
+{"index":{"_index":"app-logs"}}
+{"message":"Authentication token validation failed","timestamp":"2026-12-04T10:34:13.1930763Z","level":"ERROR","service":"auth-service","trace_id":"trace-014"}
+{"index":{"_index":"app-logs"}}
+{"message":"Refund processed successfully","timestamp":"2026-12-04T10:29:13.1930763Z","level":"INFO","service":"payment-service","trace_id":"trace-015"}
+{"index":{"_index":"app-logs"}}
+{"message":"API rate limit nearly exceeded","timestamp":"2026-12-04T10:24:13.1930763Z","level":"WARN","service":"api-service","trace_id":"trace-016"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database transaction failed","timestamp":"2026-12-04T10:19:13.1930763Z","level":"ERROR","service":"database-service","trace_id":"trace-017"}
+{"index":{"_index":"app-logs"}}
+{"message":"User successfully logged out","timestamp":"2026-12-04T10:14:13.1930763Z","level":"INFO","service":"auth-service","trace_id":"trace-018"}
+{"index":{"_index":"app-logs"}}
+{"message":"GET /api/orders returned 200 OK","timestamp":"2026-12-04T10:09:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-019"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database connection pool almost full","timestamp":"2026-12-04T10:04:13.1930763Z","level":"WARN","service":"database-service","trace_id":"trace-020"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment transaction declined","timestamp":"2026-12-04T09:59:13.1930763Z","level":"ERROR","service":"payment-service","trace_id":"trace-021"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database backup completed","timestamp":"2026-12-04T09:54:13.1930763Z","level":"INFO","service":"database-service","trace_id":"trace-022"}
+{"index":{"_index":"app-logs"}}
+{"message":"Expired session detected","timestamp":"2026-12-04T09:49:13.1930763Z","level":"WARN","service":"auth-service","trace_id":"trace-023"}
+{"index":{"_index":"app-logs"}}
+{"message":"Health check passed","timestamp":"2026-12-04T09:44:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-024"}
+{"index":{"_index":"app-logs"}}
+{"message":"Failed to retrieve user profile","timestamp":"2026-12-04T09:39:13.1930763Z","level":"ERROR","service":"api-service","trace_id":"trace-025"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment notification sent","timestamp":"2026-12-04T09:34:13.1930763Z","level":"INFO","service":"payment-service","trace_id":"trace-026"}
+{"index":{"_index":"app-logs"}}
+{"message":"Payment processing latency increased","timestamp":"2026-12-04T09:29:13.1930763Z","level":"WARN","service":"payment-service","trace_id":"trace-027"}
+{"index":{"_index":"app-logs"}}
+{"message":"Database query completed successfully","timestamp":"2026-12-04T09:24:13.1930763Z","level":"INFO","service":"database-service","trace_id":"trace-028"}
+{"index":{"_index":"app-logs"}}
+{"message":"User authentication service unavailable","timestamp":"2026-12-04T09:19:13.1930763Z","level":"ERROR","service":"auth-service","trace_id":"trace-029"}
+{"index":{"_index":"app-logs"}}
+{"message":"Application started successfully","timestamp":"2026-12-04T09:14:13.1930763Z","level":"INFO","service":"api-service","trace_id":"trace-030"}
