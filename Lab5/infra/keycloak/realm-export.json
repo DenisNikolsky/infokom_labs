@@ -1,0 +1,50 @@
+{
+  "realm": "team",
+  "enabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "gitlab",
+      "name": "GitLab",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://gitlab.example.local/users/auth/openid_connect/callback"],
+      "webOrigins": ["https://gitlab.example.local"],
+      "secret": "lab6-gitlab-client-secret-change-me",
+      "attributes": {"pkce.code.challenge.method": "S256"}
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://grafana.example.local/login/generic_oauth"],
+      "webOrigins": ["https://grafana.example.local"],
+      "secret": "lab6-grafana-client-secret-change-me",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email"]
+    }
+  ],
+  "roles": {"realm": [{"name": "admin", "description": "Grafana administrator"}]},
+  "users": [
+    {
+      "username": "student",
+      "enabled": true,
+      "email": "student@example.local",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Student",
+      "credentials": [{"type": "password", "value": "ChangeThis-Student-Password", "temporary": false}],
+      "realmRoles": ["admin"]
+    }
+  ]
+}

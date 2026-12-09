@@ -1,0 +1,17 @@
+concurrent = 4
+check_interval = 0
+
+[[runners]]
+  name = "static-docker-runner"
+  url = "https://gitlab.example.local/"
+  token = "glrt-xxxxxxxxxxxxxxxxxxxx"   # STATIC_RUNNER_TOKEN из .env
+  executor = "docker"
+  [runners.docker]
+    tls_verify = false
+    image = "docker:24"
+    privileged = true
+    disable_cache = false
+    volumes = ["/cache"]
+  [runners.cache]
+    [runners.cache.s3]
+    [runners.cache.gcs]

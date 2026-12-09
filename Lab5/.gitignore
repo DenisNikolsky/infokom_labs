@@ -1,0 +1,7 @@
+infra/.env
+infra/nginx/certs/*.key
+infra/nginx/certs/*.crt
+!infra/nginx/certs/README.md
+__pycache__/
+.pytest_cache/
+.venv/

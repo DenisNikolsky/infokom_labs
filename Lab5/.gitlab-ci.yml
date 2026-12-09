@@ -1,0 +1,59 @@
+stages: [validate, test, build, deploy]
+
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_DRIVER: overlay2
+  IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+lint:
+  stage: validate
+  tags: [static]
+  image: python:3.12-slim
+  script:
+    - python -m compileall -q service
+    - python -c "import ast, pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('service').glob('*.py')]"
+
+unit_tests:
+  stage: test
+  tags: [dynamic]
+  image: python:3.12-slim
+  parallel: 2
+  script:
+    - cd service
+    - python -m unittest -v
+
+build_image:
+  stage: build
+  tags: [dynamic]
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      command: ["--insecure-registry=registry.example.local", "--insecure-registry=gitlab.example.local"]
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - docker build --pull -t "$IMAGE_TAG" service/
+    - docker push "$IMAGE_TAG"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$IMAGE_TAG" "$CI_REGISTRY_IMAGE:latest"
+        docker push "$CI_REGISTRY_IMAGE:latest"
+      fi
+  rules:
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
+
+deploy_demo:
+  stage: deploy
+  tags: [static]
+  image: alpine:3.20
+  script:
+    - echo "Image published: $IMAGE_TAG"
+    - echo "Deployment is intentionally a demonstration step; connect a real target and protected variables before production use."
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

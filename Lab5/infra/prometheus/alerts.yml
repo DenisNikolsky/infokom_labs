@@ -1,0 +1,24 @@
+groups:
+  - name: gitlab-health
+    rules:
+      - alert: GitLabHigh5xxRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: GitLab returns too many 5xx responses
+          description: More than 5% of GitLab HTTP responses are 5xx for 5 minutes.
+      - alert: GitLabHighP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: GitLab p95 request latency is high
+          description: p95 HTTP latency has exceeded 2 seconds for 10 minutes.
+      - alert: GitLabSidekiqQueueBacklog
+        expr: histogram_quantile(0.95, sum by (le) (rate(sidekiq_jobs_queue_duration_seconds_bucket[5m]))) > 60
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: GitLab Sidekiq queue is growing
+          description: Sidekiq job queue wait p95 has exceeded 60 seconds for 10 minutes.

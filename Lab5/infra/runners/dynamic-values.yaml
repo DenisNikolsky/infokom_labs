@@ -1,0 +1,27 @@
+# Install into an existing Kubernetes cluster with setup-dynamic-runner.sh.
+# Dynamic runner jobs are ephemeral Kubernetes pods; manager stays deployed.
+gitlabUrl: https://gitlab.example.local/
+runnerToken: "REPLACE_WITH_DYNAMIC_GLRT_TOKEN"
+runners:
+  name: lab6-kubernetes-dynamic
+  tags: "dynamic"
+  runUntagged: false
+  locked: false
+  privileged: true
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "{{.Release.Namespace}}"
+        image = "python:3.12-slim"
+        privileged = true
+        poll_timeout = 600
+        cpu_request = "250m"
+        memory_request = "256Mi"
+        cpu_limit = "2"
+        memory_limit = "2Gi"
+certsSecretName: gitlab-runner-certs
+rbac:
+  create: true
+serviceAccount:
+  create: true
+  name: gitlab-runner
