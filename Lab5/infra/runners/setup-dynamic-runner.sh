@@ -16,7 +16,7 @@ kubectl create namespace gitlab-runner --dry-run=client -o yaml | kubectl apply 
 CA_FILE="$(dirname "$0")/../nginx/certs/lab6-ca.crt"
 if [ -f "$CA_FILE" ]; then
   kubectl create secret generic gitlab-runner-certs --namespace gitlab-runner \
-    --from-file=ca.crt="$CA_FILE" --dry-run=client -o yaml | kubectl apply -f -
+    --from-file=gitlab.example.local.crt="$CA_FILE" --dry-run=client -o yaml | kubectl apply -f -
   helm upgrade --install lab6-dynamic-runner gitlab/gitlab-runner \
     --namespace gitlab-runner -f "$TMP" --set certsSecretName=gitlab-runner-certs
 else

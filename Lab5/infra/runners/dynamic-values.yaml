@@ -19,6 +19,10 @@ runners:
         memory_request = "256Mi"
         cpu_limit = "2"
         memory_limit = "2Gi"
+        [[runners.kubernetes.host_aliases]]
+          ip = "192.168.65.254"
+          hostnames = ["gitlab.example.local", "registry.example.local"]
+
 certsSecretName: gitlab-runner-certs
 rbac:
   create: true

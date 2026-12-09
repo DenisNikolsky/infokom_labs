@@ -65,6 +65,8 @@ services:
       - gitlab-config:/etc/gitlab
       - gitlab-logs:/var/log/gitlab
       - gitlab-data:/var/opt/gitlab
+    ports:
+      - "2222:22"
     shm_size: "256m"
     networks: [lab-net]
     extra_hosts:
@@ -101,6 +103,8 @@ services:
 
   prometheus:
     image: ${PROMETHEUS_IMAGE:-prom/prometheus:latest}
+    ports:
+      - "127.0.0.1:9090:9090"
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -133,6 +137,15 @@ services:
           - grafana.example.local
           - keycloak.example.local
     depends_on: [gitlab, grafana, keycloak]
+    restart: unless-stopped
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.4.2
+    command:
+      - --nginx.scrape-uri=http://nginx:8080/stub_status
+    depends_on:
+      - nginx
+    networks: [lab-net]
     restart: unless-stopped
 
   gitlab-runner-static:

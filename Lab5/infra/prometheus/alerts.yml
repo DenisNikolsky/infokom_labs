@@ -22,3 +22,31 @@ groups:
         annotations:
           summary: GitLab Sidekiq queue is growing
           description: Sidekiq job queue wait p95 has exceeded 60 seconds for 10 minutes.
+  - name: nginx-health
+    rules:
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Nginx is unavailable
+          description: Nginx exporter cannot retrieve statistics from the Nginx stub_status endpoint for 1 minute.
+
+      - alert: NginxHighActiveConnections
+        expr: nginx_connections_active > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Nginx has too many active connections
+          description: Active connections have exceeded 100 for 5 minutes.
+
+      - alert: NginxHighRequestRate
+        expr: rate(nginx_http_requests_total[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Nginx request rate is high
+          description: Nginx is processing more than 50 requests per second.

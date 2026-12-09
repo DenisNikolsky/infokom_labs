@@ -1,0 +1,169 @@
+name: ${COMPOSE_PROJECT_NAME:-lab6}
+services:
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:latest}
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in infra/.env}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://keycloak.example.local
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - keycloak-data:/opt/keycloak/data
+    networks: [lab-net]
+    restart: unless-stopped
+
+  gitlab:
+    image: ${GITLAB_IMAGE:-gitlab/gitlab-ce:latest}
+    hostname: gitlab.example.local
+    environment:
+      # Убрали GITLAB_ROOT_PASSWORD отсюда, чтобы не было конфликтов
+      GITLAB_OIDC_CLIENT_SECRET: ${GITLAB_OIDC_CLIENT_SECRET:-change_me_gitlab_secret}
+      
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://gitlab.example.local'
+        
+        gitlab_rails['initial_root_password'] = 'SuperSecretPassword123'
+        
+        letsencrypt['enable'] = false
+        gitlab_rails['nginx']['listen_https'] = false
+        gitlab_rails['nginx']['listen_port'] = 80
+        gitlab_rails['nginx']['redirect_http_to_https'] = false
+        gitlab_rails['registry_enabled'] = true
+        registry_external_url 'https://registry.example.local'
+        registry['nginx']['enable'] = false
+        registry['registry_http_addr'] = '0.0.0.0:5000'
+        prometheus['enable'] = true
+        prometheus['listen_address'] = '0.0.0.0:9090'
+        gitlab_rails['monitoring_whitelist'] = ['172.30.0.0/24']
+        gitlab_rails['omniauth_enabled'] = true
+        gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
+        gitlab_rails['omniauth_block_auto_created_users'] = false
+        gitlab_rails['omniauth_providers'] = [{
+          name: 'openid_connect',
+          label: 'Keycloak',
+          args: {
+            name: 'openid_connect',
+            scope: ['openid', 'profile', 'email'],
+            response_type: 'code',
+            issuer: 'https://keycloak.example.local/realms/team',
+            discovery: true,
+            client_auth_method: 'query',
+            uid_field: 'preferred_username',
+            pkce: true,
+            client_options: {
+              identifier: 'gitlab',
+              secret: ENV['GITLAB_OIDC_CLIENT_SECRET'],
+              redirect_uri: 'https://gitlab.example.local/users/auth/openid_connect/callback'
+            }
+          }
+        }]
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+    ports:
+      - "2222:22"
+    shm_size: "256m"
+    networks: [lab-net]
+    extra_hosts:
+      - "keycloak.example.local:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in infra/.env}
+      GF_SERVER_DOMAIN: grafana.example.local
+      GF_SERVER_ROOT_URL: https://grafana.example.local/
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Keycloak
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${GRAFANA_OIDC_CLIENT_SECRET:?Set GRAFANA_OIDC_CLIENT_SECRET in infra/.env}
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://keycloak.example.local/realms/team/protocol/openid-connect/auth
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://keycloak.example.local/realms/team/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://keycloak.example.local/realms/team/protocol/openid-connect/userinfo
+      GF_AUTH_GENERIC_OAUTH_TLS_SKIP_VERIFY_INSECURE: "true"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(realm_access.roles[*], 'admin') && 'Admin' || 'Viewer'"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    networks: [lab-net]
+    extra_hosts:
+      - "keycloak.example.local:host-gateway"
+    depends_on: [keycloak, prometheus]
+    restart: unless-stopped
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:latest}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    networks: [lab-net]
+    restart: unless-stopped
+
+  nginx:
+    image: ${NGINX_IMAGE:-nginx:stable-alpine}
+    environment:
+      TRUSTED_NETWORK: ${TRUSTED_NETWORK:-192.168.1.0/24}
+      RUNNER_NETWORK: ${RUNNER_NETWORK:-172.30.0.0/24}
+      K8S_RUNNER_NETWORK: ${K8S_RUNNER_NETWORK:-10.244.0.0/16}
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      lab-net:
+        aliases:
+          - gitlab.example.local
+          - registry.example.local
+          - grafana.example.local
+          - keycloak.example.local
+    depends_on: [gitlab, grafana, keycloak]
+    restart: unless-stopped
+
+  gitlab-runner-static:
+    image: ${RUNNER_IMAGE:-gitlab/gitlab-runner:alpine}
+    entrypoint: ["/bin/sh", "/scripts/register-static.sh"]
+    environment:
+      STATIC_RUNNER_TOKEN: ${STATIC_RUNNER_TOKEN:-}
+      GITLAB_URL: https://gitlab.example.local/
+    volumes:
+      - runner-config:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./runners/register-static.sh:/scripts/register-static.sh:ro
+      - ./runners/certs:/etc/gitlab-runner/certs:ro
+    networks: [lab-net]
+    depends_on: [gitlab, nginx]
+    restart: unless-stopped
+
+networks:
+  lab-net:
+    name: lab-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+volumes:
+  keycloak-data:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
+  grafana-data:
+  prometheus-data:
+  runner-config:
