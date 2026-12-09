@@ -1,249 +1,549 @@
-# Лабораторная работа №6 — внутренний GitLab
+# Лабораторная работа №6
+# Построение инфраструктуры DevOps с использованием GitLab, Keycloak, Nginx, Kubernetes и Grafana
 
-Проект разворачивает внутреннюю платформу разработки: GitLab CE, Keycloak SSO, внешний nginx с TLS и ограничениями доступа, GitLab Runner (Docker executor), Kubernetes Runner (эфемерные job-поды), Prometheus и Grafana. В качестве объекта CI/CD используется небольшой Python HTTP-сервис.
+P.S. Сказать честно, это первая работа, от которой у меня полыхало так, что было видно из самой Москвы. Ошибок и проблем было столько, что у меня развился ПТСР. Причём большинство ошибок нельзя было избежать, так как встречаю я их впервые в жизни.
 
-> **Важно.** Это учебный стенд, не production-конфигурация. Не публикуй его в интернет с демонстрационными паролями. Для полноценной проверки нужны Docker с запасом RAM (GitLab желательно выделить 4–6 ГБ), доступный Kubernetes-кластер для dynamic runner и скриншоты фактического запуска. Скриншоты намеренно не подделаны и должны быть сделаны после запуска у тебя.
+## 1. Цель работы
 
-## 1. Состав проекта
+Цель лабораторной работы - развернуть и настроить инфраструктуру DevOps, обеспечивающую централизованную аутентификацию, защищённый доступ к сервисам, автоматизацию CI/CD и мониторинг состояния инфраструктуры.
+
+В ходе работы необходимо:
+
+- Настроить единый вход (SSO) для GitLab и Grafana с использованием Keycloak и протокола OpenID Connect.
+- Развернуть Nginx в качестве обратного прокси-сервера (Reverse Proxy).
+- Настроить TLS-терминацию и ограничения доступа к отдельным ресурсам.
+- Настроить Static Runner и Dynamic Runner для выполнения CI/CD pipeline.
+- Развернуть мониторинг с использованием Prometheus и Grafana.
+- Создать Dashboard для мониторинга Nginx и настроить правила оповещения.
+
+---
+
+## 2. Архитектура инфраструктуры
+
+В рамках лабораторной работы была развернута инфраструктура, состоящая из следующих компонентов:
+
+| Компонент | Назначение |
+|---|---|
+| GitLab CE | Система управления Git-репозиториями и CI/CD |
+| GitLab Runner (Static) | Постоянный исполнитель CI/CD задач с Docker executor |
+| GitLab Runner (Dynamic) | Временные исполнители CI/CD задач с Kubernetes executor |
+| Keycloak | Централизованная аутентификация и управление пользователями |
+| Nginx | Reverse Proxy, TLS-терминация и контроль доступа |
+| Prometheus | Сбор и хранение метрик |
+| Nginx Prometheus Exporter | Экспорт метрик Nginx |
+| Grafana | Визуализация метрик и мониторинг |
+
+**Скриншот работы всех контейнеров:**
+![Все контейнеры](Screenshots/Скриншот-2026-12-09-182148.jpg)
+
+## **3. Настройка единой аутентификации SSO через Keycloak**
+
+### **3.1. Развертывание Keycloak**
+
+Keycloak был развернут в Docker Compose и настроен как централизованный Identity Provider (IdP).
+
+Для интеграции использовался протокол OpenID Connect (OIDC).
+
+В Keycloak был создан отдельный Realm для лабораторной работы.
+
+Realm представляет собой изолированное пространство, в котором хранятся пользователи, группы, роли и настройки аутентификации.
+
+### **3.2. Создание клиентов**
+
+В созданном Realm были зарегистрированы клиенты для:
+
+- GitLab;
+- Grafana.
+
+Для каждого клиента были настроены:
+
+- Client ID;
+- протокол OpenID Connect;
+- Redirect URI;
+- параметры аутентификации;
+- необходимые scopes.
+
+Redirect URI определяет адрес, на который Identity Provider возвращает пользователя после успешной аутентификации.
+
+### **3.3. Принцип работы OIDC**
+
+Последовательность аутентификации:
+
+1. Пользователь открывает GitLab или Grafana.
+2. Сервис перенаправляет пользователя на страницу авторизации Keycloak.
+3. Пользователь вводит свои учетные данные.
+4. Keycloak проверяет пользователя.
+5. После успешной проверки Keycloak возвращает авторизационный ответ.
+6. GitLab или Grafana устанавливает пользовательскую сессию.
+
+Таким образом, Keycloak выступает единым центром аутентификации.
+
+### **3.4. Проверка SSO**
+
+Проверена возможность аутентификации через Keycloak для интегрированных сервисов.
+
+**Скриншот 1. Страница входа Keycloak:**
+*(Скриншот отсутствует в папке)*
+
+**Скриншот 2. Успешный вход в GitLab через Keycloak (настройка профиля):**
+![Вход в GitLab](Screenshots/Скриншот-2026-12-09-154726.jpg)
+
+**Скриншот 3. Успешный вход в Grafana через Keycloak:**
+![Вход в Grafana](Screenshots/Скриншот-2026-12-09-181036.jpg)
+
+### **3.5. Вывод**
+
+В результате настройки Keycloak была организована централизованная аутентификация пользователей.
+
+Использование OpenID Connect позволяет не создавать отдельные учетные записи для каждого сервиса и упрощает управление доступом.
+
+## **4. Настройка Nginx Reverse Proxy и TLS**
+
+### **4.1. Назначение Nginx**
+
+Nginx был развернут перед внутренними сервисами в качестве Reverse Proxy.
+
+Он принимает внешние HTTP/HTTPS-запросы и перенаправляет их соответствующим сервисам внутри Docker-сети.
+
+Настроены следующие доменные имена:
+
+| Домен                  | Сервис                    |
+| ---------------------- | ------------------------- |
+| gitlab.example.local   | GitLab                    |
+| registry.example.local | GitLab Container Registry |
+| grafana.example.local  | Grafana                   |
+| keycloak.example.local | Keycloak                  |
+
+**Скриншот настройки файла hosts:**
+![Настройка hosts](Screenshots/Скриншот-2026-12-09-175725.jpg)
+
+### **4.2. TLS-терминация**
+
+Для обеспечения защищенного соединения был создан самоподписанный сертификат.
+
+Nginx выполняет TLS-терминацию: принимает HTTPS-соединения от клиентов и передает запросы внутренним сервисам.
+
+Были настроены:
+
+- HTTPS на порту 443;
+- перенаправление HTTP на HTTPS;
+- TLS 1.2 и TLS 1.3;
+- сертификат и приватный ключ;
+- передача заголовков `Host`, `X-Real-IP`, `X-Forwarded-For` и `X-Forwarded-Proto`.
+
+HTTP-запросы автоматически перенаправляются на HTTPS.
+
+**Скриншот добавления сертификата в доверенные:**
+![Установка сертификата](Screenshots/Скриншот-2026-12-09-153256.jpg)
+
+### **4.3. Ограничение доступа к административным ресурсам**
+
+Для защиты административных интерфейсов настроены ограничения доступа по IP-адресам.
+
+Для GitLab Admin Area используется директива:
+
+```nginx
+location ^~ /admin {
+    allow ${TRUSTED_NETWORK};
+    deny all;
+    proxy_pass http://gitlab:80;
+}
+```
+
+Доступ разрешается только доверенной сети.
+
+Для GitLab Container Registry также настроен список разрешенных сетей:
+
+```nginx
+allow ${TRUSTED_NETWORK};
+allow ${RUNNER_NETWORK};
+allow ${K8S_RUNNER_NETWORK};
+deny all;
+```
+
+Это позволяет ограничить доступ к Registry доверенными клиентами и CI/CD Runner.
+
+### **4.4. Ограничение частоты запросов**
+
+Для страницы авторизации GitLab настроен механизм ограничения частоты запросов:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=gitlab_login:10m rate=5r/m;
+```
+
+Применение ограничения:
+
+```nginx
+location = /users/sign_in {
+    limit_req zone=gitlab_login burst=3 nodelay;
+    limit_req_status 429;
+    proxy_pass http://gitlab:80;
+}
+```
+
+Таким образом, для одного IP-адреса устанавливается ограничение в 5 запросов в минуту с возможностью кратковременного всплеска до 3 дополнительных запросов.
+
+При превышении ограничения Nginx возвращает HTTP 429 Too Many Requests.
+
+### **4.5. Проверка ограничений доступа**
+
+Проверена работа ограничений доступа к административным ресурсам.
+
+**Скриншот 4. Запрет доступа к административному ресурсу:**
+*(Скриншот отсутствует в папке)*
+
+**Скриншот 5. Перенаправление HTTP на HTTPS (Успешный вход в GitLab):**
+![Перенаправление HTTP на HTTPS](Screenshots/Скриншот-2026-12-09-151513.jpg)
+
+### **4.6. Вывод**
+
+Nginx успешно выполняет функции Reverse Proxy и TLS-терминатора.
+
+Ограничение доступа к административным ресурсам и Registry уменьшает поверхность атаки, а rate limiting помогает защитить страницу авторизации от чрезмерного количества запросов.
+
+Использование HTTPS обеспечивает шифрование передаваемых данных между клиентом и обратным прокси-сервером.
+
+## **5. Настройка CI/CD и GitLab Runner**
+
+### **5.1. Static Runner**
+
+Для выполнения CI/CD задач был настроен постоянный GitLab Runner с Docker executor.
+
+Static Runner работает как постоянно запущенный контейнер Docker и использует тег:
+
+```yaml
+tags:
+  - static
+```
+
+Он предназначен для выполнения задач, которым не требуется динамическое выделение инфраструктуры.
+
+**Скриншот работы Static Runner:**
+![Static Runner](Screenshots/Скриншот-2026-12-09-162256.jpg)
+
+### **5.2. Dynamic Runner**
+
+Дополнительно был развернут Dynamic Runner с использованием Kubernetes executor.
+
+Для развертывания использовался Kubernetes-кластер Docker Desktop и Helm.
+
+Dynamic Runner использует тег:
+
+```yaml
+tags:
+  - dynamic
+```
+
+При выполнении CI/CD задач Kubernetes создает временные Pod, в которых выполняются задания pipeline.
+
+После завершения работы временные Pod удаляются.
+
+**Скриншот установки Dynamic Runner через Helm:**
+![Установка Dynamic Runner](Screenshots/Скриншот-2026-12-09-162621.jpg)
+
+**Скриншот проверки статуса Pod (kubectl и helm list):**
+![Статус Pod](Screenshots/Скриншот-2026-12-09-164058.jpg)
+
+**Скриншот логов Dynamic Runner:**
+![Логи Dynamic Runner](Screenshots/Скриншот-2026-12-09-164120.jpg)
+
+### **5.3. Разделение задач между Runner**
+
+В проекте настроен следующий pipeline:
+
+| Задача      | Stage    | Runner  | Назначение                        |
+| ----------- | -------- | ------- | --------------------------------- |
+| lint        | validate | Static  | Проверка синтаксиса Python        |
+| unit_tests  | test     | Dynamic | Запуск модульных тестов           |
+| build_image | build    | Dynamic | Сборка и публикация Docker-образа |
+| deploy_demo | deploy   | Static  | Демонстрация этапа развертывания  |
+
+Для тестирования используется параметр `parallel: 2`, позволяющий запускать два экземпляра задачи параллельно.
+
+### **5.4. Этапы pipeline**
+
+Pipeline состоит из следующих этапов:
+
+1. **Validate** - проверка исходного кода.
+2. **Test** - запуск модульных тестов.
+3. **Build** - сборка Docker-образа и публикация в GitLab Container Registry.
+4. **Deploy** - демонстрационный этап развертывания.
+
+### **5.5. Проверка выполнения pipeline**
+
+**Скриншот 6. Успешное выполнение CI/CD pipeline:**
+![Успешный pipeline](Screenshots/Скриншот-2026-12-09-171719.jpg)
+
+**Скриншот 7. Выполнение задач на Static и Dynamic Runner:**
+![Список Runner](Screenshots/Скриншот-2026-12-09-171620.jpg)
+
+**Скриншот 8. Создание временных Kubernetes Pod:**
+![Временные Pod](Screenshots/Скриншот-2026-12-09-175421.jpg)
+
+**Скриншот отправки изменений в репозиторий (git push):**
+![Git push](Screenshots/Скриншот-2026-12-09-160850.jpg)
+
+**Скриншот созданного репозитория проекта:**
+![Репозиторий проекта](Screenshots/Скриншот-2026-12-09-161909.jpg)
+
+### **5.6. Сравнение Static и Dynamic Runner**
+
+| Характеристика         | Static Runner                 | Dynamic Runner                      |
+| ---------------------- | ----------------------------- | ----------------------------------- |
+| Тип executor           | Docker                        | Kubernetes                          |
+| Жизненный цикл         | Постоянный                    | Временные Pod                       |
+| Использование ресурсов | Постоянно выделенные ресурсы  | Ресурсы выделяются по необходимости |
+| Масштабирование        | Ограниченное                  | Возможно за счет Kubernetes         |
+| Основное назначение    | Постоянные и небольшие задачи | Параллельные и ресурсоемкие задачи  |
+
+### **5.7. Вывод**
+
+В результате настройки CI/CD была создана автоматизированная последовательность проверки, тестирования, сборки и демонстрационного развертывания приложения.
+
+Использование двух типов Runner позволяет распределять задачи в зависимости от их назначения.
+
+Static Runner обеспечивает постоянную доступность исполнителя, а Dynamic Runner позволяет эффективнее использовать ресурсы Kubernetes благодаря созданию временных Pod.
+
+## **6. Мониторинг Nginx с использованием Prometheus и Grafana**
+
+### **6.1. Архитектура мониторинга**
+
+Для мониторинга инфраструктуры была выбрана система Nginx.
+
+Для получения метрик использовался Nginx Prometheus Exporter.
+
+В Nginx был настроен endpoint `/stub_status`, предоставляющий статистику о соединениях и HTTP-запросах.
+
+Для ограничения доступа к endpoint разрешены запросы только из внутренней Docker-сети.
+
+Конфигурация:
+
+```nginx
+server {
+    listen 8080;
+    server_name localhost;
+
+    location = /stub_status {
+        stub_status;
+
+        allow 172.30.0.0/24;
+        deny all;
+    }
+
+    location / {
+        return 404;
+    }
+}
+```
+
+Nginx Exporter получает данные по адресу:
 
 ```text
-.
-├── service/                         # demo-сервис, Dockerfile, unit-тесты
-├── .gitlab-ci.yml                   # lint/test/build/publish/deploy stages
-└── infra/
-    ├── docker-compose.yml           # основной стенд
-    ├── .env.example                 # шаблон переменных
-    ├── generate-certs.sh            # локальный CA + SAN сертификат
-    ├── gitlab/                      # GitLab Omnibus config (в compose)
-    ├── keycloak/realm-export.json   # realm team + OIDC clients + test user
-    ├── nginx/nginx.conf             # reverse proxy, TLS, ACL, rate limit
-    ├── runners/                     # static runner registration + K8s values
-    ├── prometheus/                  # scrape config + alert rules
-    └── grafana/provisioning/        # datasource + dashboard
+http://nginx:8080/stub_status
 ```
 
-## 2. Требования и подготовка
-
-- Docker Engine + Docker Compose plugin;
-- не менее 8 ГБ свободной RAM на машине (GitLab сам по себе требует около 4 ГБ);
-- `openssl` для сертификата;
-- для dynamic runner дополнительно Kubernetes-кластер, `kubectl` и Helm 3;
-- свободные порты TCP 80 и 443.
-
-Перейди в каталог `infra` и создай конфигурацию:
-
-```bash
-cd infra
-cp .env.example .env
-```
-
-Измени все пароли в `.env`. Значения `GITLAB_OIDC_CLIENT_SECRET` и `GRAFANA_OIDC_CLIENT_SECRET` должны совпадать со значениями `secret` соответствующих клиентов в `keycloak/realm-export.json`. Измени пароль пользователя `student` в realm export до первого старта. `TRUSTED_NETWORK` укажи как CIDR своей доверенной LAN, а `RUNNER_NETWORK` — CIDR Docker bridge для static runner, `K8S_RUNNER_NETWORK` — CIDR Kubernetes pod/node subnet для dynamic runner. Registry доступен только из доверенной LAN и этих runner-сетей. Не используй `0.0.0.0/0`.
-
-Сгенерируй сертификат:
-
-```bash
-chmod +x generate-certs.sh
-./generate-certs.sh
-```
-
-Скрипт создаёт локальный CA и сертификат с SAN для `gitlab.example.local`, `registry.example.local`, `grafana.example.local`, `keycloak.example.local`. Установи `infra/nginx/certs/lab6-ca.crt` в доверенные корневые сертификаты ОС/браузера, иначе браузер покажет предупреждение о самоподписанном сертификате.
-
-Добавь в hosts-файл компьютера (Windows: `C:\Windows\System32\drivers\etc\hosts`, Linux/macOS: `/etc/hosts`) строки:
+Экспортер предоставляет метрики для Prometheus по адресу:
 
 ```text
-127.0.0.1 gitlab.example.local registry.example.local grafana.example.local keycloak.example.local
+http://nginx-exporter:9113/metrics
 ```
 
-Если стенд работает на другом компьютере/сервере, вместо `127.0.0.1` укажи его LAN IP. В этом случае `TRUSTED_NETWORK` также должен соответствовать сети клиента.
+### **6.2. Настройка Prometheus**
 
-## 3. Запуск инфраструктуры
+В конфигурации Prometheus добавлена отдельная задача сбора метрик Nginx:
+
+```yaml
+- job_name: nginx
+  static_configs:
+    - targets: ["nginx-exporter:9113"]
+```
+
+Интервал сбора метрик составляет 15 секунд.
+
+Также сохраняются существующие задачи мониторинга GitLab и самого Prometheus.
+
+### **6.3. Проверка доступности метрик**
+
+Для проверки работы Nginx Exporter использовался запрос:
 
 ```bash
-docker compose up -d
+docker compose exec prometheus \
+  wget -qO- http://nginx-exporter:9113/metrics
 ```
 
-Первый запуск GitLab может занимать 5–10 минут. Проверяй состояние:
+В результате были получены метрики:
+
+```text
+nginx_connections_active 4
+nginx_http_requests_total 32
+nginx_up 1
+```
+
+Значение `nginx_up = 1` подтверждает, что экспортер успешно получает статистику от Nginx.
+
+Также была проверена доступность targets в Prometheus.
+
+Результат проверки:
+
+| Target              | Состояние |
+| ------------------- | --------- |
+| gitlab:80           | UP        |
+| nginx-exporter:9113 | UP        |
+| prometheus:9090     | UP        |
+
+**Скриншот 9. Успешный сбор метрик Prometheus:**
+*(Вставьте скриншот страницы Prometheus Targets, если он есть)*
+
+### **6.4. Настройка Grafana Dashboard**
+
+В Grafana был создан Dashboard:
+
+`Nginx Monitoring - Lab 6`
+
+Dashboard получает данные из Prometheus и содержит следующие панели:
+
+| Панель                   | Метрика                                                                               | Назначение                     |
+| ------------------------ | ------------------------------------------------------------------------------------- | ------------------------------ |
+| Nginx availability       | `nginx_up`                                                                            | Доступность Nginx              |
+| Active connections       | `nginx_connections_active`                                                            | Количество активных соединений |
+| HTTP requests per second | `rate(nginx_http_requests_total[5m])`                                                 | Интенсивность HTTP-запросов    |
+| Connection states        | `nginx_connections_reading`, `nginx_connections_writing`, `nginx_connections_waiting` | Состояния соединений           |
+| Total HTTP requests      | `nginx_http_requests_total`                                                           | Общее количество HTTP-запросов |
+
+**Скриншот 10. Grafana Dashboard - Nginx Monitoring:**
+![Grafana Dashboard](Screenshots/Скриншот-2026-12-09-181036.jpg)
+
+### **6.5. Настройка правил оповещения (Alert Rules)**
+
+В Prometheus были настроены три правила для мониторинга Nginx.
+
+#### **Правило 1. NginxDown**
+
+Проверяет доступность Nginx.
+
+```yaml
+- alert: NginxDown
+  expr: nginx_up == 0
+  for: 1m
+  labels:
+    severity: critical
+  annotations:
+    summary: Nginx is unavailable
+    description: Nginx exporter cannot retrieve statistics from the Nginx stub_status endpoint for 1 minute.
+```
+
+Если Nginx перестает предоставлять статистику в течение одной минуты, правило переходит в состояние срабатывания.
+
+#### **Правило 2. NginxHighActiveConnections**
+
+Контролирует количество активных соединений.
+
+```yaml
+- alert: NginxHighActiveConnections
+  expr: nginx_connections_active > 100
+  for: 5m
+  labels:
+    severity: warning
+  annotations:
+    summary: Nginx has too many active connections
+    description: Active connections have exceeded 100 for 5 minutes.
+```
+
+Правило срабатывает, если количество активных соединений превышает 100 в течение пяти минут.
+
+#### **Правило 3. NginxHighRequestRate**
+
+Контролирует интенсивность HTTP-запросов.
+
+```yaml
+- alert: NginxHighRequestRate
+  expr: rate(nginx_http_requests_total[5m]) > 50
+  for: 5m
+  labels:
+    severity: warning
+  annotations:
+    summary: Nginx request rate is high
+    description: Nginx is processing more than 50 requests per second.
+```
+
+Правило срабатывает, если средняя интенсивность запросов превышает 50 запросов в секунду в течение пяти минут.
+
+Пороговые значения нагрузки выбраны для демонстрации мониторинга в рамках лабораторной работы.
+
+### **6.6. Проверка правил**
+
+Для проверки конфигурации использовалась команда:
 
 ```bash
-docker compose ps
-docker compose logs -f gitlab
+docker compose exec prometheus \
+  promtool check rules /etc/prometheus/alerts.yml
 ```
 
-Открой:
+Prometheus успешно загрузил шесть правил:
 
-- GitLab: <https://gitlab.example.local>
-- Keycloak: <https://keycloak.example.local>
-- Grafana: <https://grafana.example.local>
-- Prometheus (внутри Docker-сети): `http://prometheus:9090`
+- GitLabHigh5xxRate;
+- GitLabHighP95Latency;
+- GitLabSidekiqQueueBacklog;
+- NginxDown;
+- NginxHighActiveConnections;
+- NginxHighRequestRate.
 
-Пароль root GitLab задаётся через `GITLAB_ROOT_PASSWORD`; пароль администратора Grafana — через `GRAFANA_ADMIN_PASSWORD`. Учетные данные тестового SSO-пользователя — `student` и пароль, заданный тобой в realm export.
+Состояние правил после выполнения проверки:
 
-### 3.1. Keycloak: realm, clients и SSO
+| Правило                    | Состояние |
+| -------------------------- | --------- |
+| GitLabHigh5xxRate          | Inactive  |
+| GitLabHighP95Latency       | Inactive  |
+| GitLabSidekiqQueueBacklog  | Inactive  |
+| NginxDown                  | Inactive  |
+| NginxHighActiveConnections | Inactive  |
+| NginxHighRequestRate       | Inactive  |
 
-Realm `team` — отдельное пространство пользователей, ролей и настроек безопасности. В нём импортируются два confidential OIDC-клиента:
+Состояние `Inactive` означает, что соответствующие условия срабатывания не выполняются.
 
-- `gitlab`: redirect URI `https://gitlab.example.local/users/auth/openid_connect/callback`;
-- `grafana`: redirect URI `https://grafana.example.local/login/generic_oauth`.
+Состояние `health: ok` подтверждает корректное вычисление правил Prometheus.
 
-GitLab и Grafana знают issuer realm и client ID/secret. При входе пользователь открывает приложение, оно перенаправляет браузер на Keycloak, Keycloak проверяет логин/пароль и возвращает authorization code на зарегистрированный callback. Приложение обменивает code на токены по back-channel, проверяет их и создаёт собственную сессию. Пароль пользователя передаётся только Keycloak.
+**Скриншот 11. Правила оповещения Prometheus:**
+![Правила оповещения](Screenshots/Скриншот-2026-12-09-181746.jpg)
 
-В GitLab на странице входа выбери **Keycloak**. В Grafana — **Sign in with Keycloak**. В обоих случаях используй одного пользователя `student`. Локальные root/admin аккаунты оставлены для аварийного администрирования стенда, но не являются проверкой SSO.
+### **6.7. Вывод**
 
-### 3.2. Nginx — внешний рубеж
+В ходе работы была настроена система мониторинга Nginx на базе Prometheus и Grafana.
 
-Внешний nginx — единственная точка публикации веб-сервисов на хосте. Он выполняет TLS termination, перенаправляет HTTP на HTTPS и передаёт запросы внутренним контейнерам.
+Nginx Prometheus Exporter успешно получает статистику через endpoint `stub_status` и предоставляет ее Prometheus.
 
-Правила:
+Grafana визуализирует основные показатели работы Nginx, включая количество активных соединений, интенсивность запросов и доступность сервиса.
 
-1. `/admin` GitLab разрешён только из `TRUSTED_NETWORK`, остальным возвращается `403`.
-2. Container Registry (`registry.example.local`) разрешён только из `TRUSTED_NETWORK` и внутренних сетей CI runner (`RUNNER_NETWORK` и `K8S_RUNNER_NETWORK`), чтобы pipeline мог публиковать образы; извне обеих сетей доступ закрыт.
-3. `/users/sign_in` ограничен `5r/m` с `burst=3`; превышение возвращает `429`.
+Дополнительно были созданы три правила оповещения, позволяющие обнаруживать недоступность Nginx, чрезмерное количество соединений и высокую интенсивность HTTP-запросов.
 
-Админская зона и Registry содержат чувствительные операции/артефакты. Ограничение сети уменьшает поверхность атаки, а rate limit затрудняет массовый перебор паролей. Для реальной эксплуатации дополнительно нужны VPN, централизованный аудит, fail2ban/WAF и корректная настройка real IP за балансировщиком.
+Таким образом, реализована система наблюдения за состоянием Nginx, позволяющая своевременно обнаруживать потенциальные проблемы.
 
-Проверка:
+## **7. Итоговые результаты**
 
-```bash
-curl -k -I https://gitlab.example.local/
-curl -k -I https://gitlab.example.local/admin
-```
+В ходе лабораторной работы была развернута и настроена инфраструктура DevOps, включающая несколько взаимосвязанных сервисов.
 
-Для проверки `403` выполняй запрос с IP вне доверенной сети. Для `429` отправь серию запросов к `/users/sign_in` быстрее заданного лимита. Если тестируешь с доверенного IP, временно сузь `TRUSTED_NETWORK` до другой тестовой подсети и перезагрузи nginx:
+Были выполнены следующие задачи:
 
-```bash
-docker compose restart nginx
-```
+1. Развернут Keycloak и настроена централизованная аутентификация через OpenID Connect.
+2. Настроен Nginx Reverse Proxy с TLS-терминацией.
+3. Реализованы ограничения доступа к административным ресурсам и GitLab Registry.
+4. Настроено ограничение частоты запросов к странице авторизации GitLab.
+5. Развернут Static Runner с Docker executor.
+6. Развернут Dynamic Runner с Kubernetes executor.
+7. Настроен CI/CD pipeline с этапами проверки, тестирования, сборки и демонстрационного развертывания.
+8. Развернут Prometheus для сбора метрик.
+9. Настроен Nginx Prometheus Exporter.
+10. Создан Grafana Dashboard для мониторинга Nginx.
+11. Настроены три правила оповещения для Nginx и сохранены три правила GitLab.
 
-### 3.3. Static runner (Docker executor)
+## **8. Общий вывод**
 
-Создай в GitLab project/group runner с тегом `static`, отключи `Run untagged jobs`, скопируй authentication token вида `glrt-...` в `STATIC_RUNNER_TOKEN` файла `infra/.env`, затем перезапусти runner:
+В результате выполнения лабораторной работы была создана комплексная инфраструктура DevOps, объединяющая управление исходным кодом, автоматизацию CI/CD, централизованную аутентификацию, защищенный доступ к сервисам и мониторинг.
 
-```bash
-docker compose up -d gitlab-runner-static
-docker compose logs -f gitlab-runner-static
-```
+Использование Keycloak позволило организовать единый механизм аутентификации для нескольких сервисов. Nginx обеспечил централизованную обработку внешних запросов, шифрование соединений и применение политик ограничения доступа.
 
-Runner регистрируется скриптом `infra/runners/register-static.sh`, использует Docker executor и остаётся запущенным. Он назначен для короткого lint и deploy-шага: быстрый старт важнее дополнительной изоляции отдельного pod на каждую короткую задачу. Окружение runner постоянно, поэтому не следует хранить в нём рабочие секреты или доверять непроверенным проектам.
+Разделение CI/CD задач между Static и Dynamic Runner позволило продемонстрировать различные подходы к организации вычислительных ресурсов. Постоянный Runner подходит для регулярных задач, а Kubernetes Runner обеспечивает запуск временных исполнителей по мере необходимости.
 
-### 3.4. Dynamic runner (Kubernetes executor)
+Использование Prometheus и Grafana обеспечило сбор, хранение и визуализацию метрик Nginx. Настроенные правила оповещения позволяют контролировать доступность сервиса и выявлять потенциальные проблемы производительности.
 
-Dynamic runner использует Kubernetes executor. Менеджер runner остаётся установленным в кластере, но каждый CI job создаётся отдельным временным pod и удаляется после завершения. Подготовь кластер (например, kind/minikube или учебный кластер команды), настрой `kubectl` context и убедись, что Kubernetes-ноды могут разрешить и достичь `gitlab.example.local` по HTTPS. Для локального стенда setup-скрипт создаёт Kubernetes Secret с CA сертификатом; Kubernetes-ноды всё равно должны иметь сетевой маршрут и DNS-запись к `gitlab.example.local`.
-
-Создай в GitLab второй runner с тегом `dynamic`, отключи untagged jobs и экспортируй token:
-
-```bash
-export DYNAMIC_RUNNER_TOKEN='glrt-...'
-export GITLAB_URL='https://gitlab.example.local/'
-chmod +x runners/setup-dynamic-runner.sh
-./runners/setup-dynamic-runner.sh
-```
-
-Скрипт устанавливает GitLab Runner Helm chart в namespace `gitlab-runner`. Параметры Kubernetes executor находятся в `infra/runners/dynamic-values.yaml`. Проверка временных pod:
-
-```bash
-kubectl get pods -n gitlab-runner -w
-kubectl get pods -A -w
-```
-
-Задачи `unit_tests` и `build_image` помечены тегом `dynamic`: тесты можно распараллелить, а сборка получает отдельное чистое окружение. При параллельном запуске нескольких pipeline наблюдай создание нескольких job-pod и их удаление после завершения.
-
-### 3.5. Почему задачи распределены так
-
-| Задача | Runner | Причина |
-|---|---|---|
-| `lint` | static | Быстрый короткий шаг; невыгодно ждать создание pod |
-| `unit_tests` | dynamic | Изоляция и параллельный запуск двух экземпляров |
-| `build_image` | dynamic | Чистое окружение и возможность масштабировать сборки |
-| `deploy_demo` | static | Короткий шаг; в реальном deploy runner должен быть защищённым и иметь ограниченный доступ к окружению |
-
-Гипотеза: static выгоден при стабильной небольшой нагрузке и коротких задачах, поскольку не тратится время на создание worker; недостаток — ресурсы простаивают и окружение сохраняется между задачами. Dynamic выгоден при пиках параллельной нагрузки: worker создаются по требованию и дают изоляцию, но старт занимает время и кластер должен иметь запас ресурсов. Фактический вывод о нагрузке заполни после запуска нескольких pipeline — он зависит от мощности локальной машины и Kubernetes.
-
-### 3.6. CI/CD
-
-`.gitlab-ci.yml` содержит этапы:
-
-- `lint` — проверка синтаксиса Python на static runner;
-- `unit_tests` — два параллельных задания на dynamic runner;
-- `build_image` — Docker build и push в GitLab Container Registry на dynamic runner;
-- `deploy_demo` — демонстрационный шаг на static runner.
-
-Для Registry и GitLab token endpoint в лабораторном стенде используется self-signed TLS; Docker-in-Docker получает параметры `--insecure-registry` для `registry.example.local` и `gitlab.example.local`. Не переноси этот обход проверки сертификата в production: там используй сертификат от доверенного CA.
-
-Чтобы pipeline запускался, подключи оба runner к проекту, запушь `.gitlab-ci.yml` и сервис в GitLab, а для публикации образа включи Container Registry в настройках проекта. Сборка публикует `$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA` и `latest` для default branch.
-
-## 4. Мониторинг GitLab
-
-Выбран GitLab: его встроенный Prometheus endpoint включён Omnibus-конфигурацией и доступен внутри Docker-сети как `http://gitlab:80/-/metrics`. Prometheus собирает метрики каждые 15 секунд с GitLab endpoint `/-/metrics` (доступ для Docker-подсети `172.30.0.0/24` разрешён через `monitoring_whitelist`). Grafana автоматически получает datasource Prometheus и dashboard **GitLab — operational overview**.
-
-На dashboard выведены:
-
-- число HTTP-запросов в секунду с разбивкой по HTTP status;
-- P95 времени ответа;
-- P95 времени ожидания задания в очереди Sidekiq;
-- скорость ответов 5xx.
-
-Три выбранных сигнала для алертов:
-
-1. **GitLabHigh5xxRate** — доля 5xx выше 5% в течение 5 минут. Сигнализирует о сбоях GitLab, БД или зависимостей; угрожает доступности интерфейса и API.
-2. **GitLabHighP95Latency** — P95 выше 2 секунд в течение 10 минут. Показывает деградацию производительности; пользователи и CI jobs могут сталкиваться с задержками и таймаутами.
-3. **GitLabSidekiqQueueBacklog** — P95 ожидания задания в очереди Sidekiq выше 60 секунд в течение 10 минут. Указывает на отставание фоновых задач; могут задерживаться уведомления, обработка pipeline и другие фоновые операции.
-
-Правила загружены в Prometheus (`infra/prometheus/alerts.yml`). Для отправки уведомлений в реальный канал потребуется настроить Alertmanager receiver; в этом стенде проверяется вычисление правил и их отображение в Prometheus.
-
-## 5. Проверка и диагностика
-
-```bash
-# Состояние контейнеров
-docker compose ps
-
-# Логи отдельных сервисов
-docker compose logs -f gitlab nginx keycloak grafana prometheus
-
-# Проверка сервиса локально (после docker build/run или из pipeline)
-cd ../service
-python -m unittest -v
-
-# Prometheus targets и alerts
-# Открой Prometheus UI через port-forward/временную публикацию порта либо выполни:
-docker compose exec prometheus promtool check rules /etc/prometheus/alerts.yml
-
-# Kubernetes dynamic jobs
-kubectl get pods -n gitlab-runner -w
-```
-
-Если GitLab не стартует, сначала проверь доступную RAM и `docker compose logs gitlab`. Если OIDC discovery не проходит, проверь hosts/DNS, доступность `https://keycloak.example.local/realms/team/.well-known/openid-configuration` из контейнера GitLab/Grafana и совпадение client secret/redirect URI. Если Grafana показывает `No data`, проверь `Prometheus -> Status -> Targets` и наличие метрик GitLab на `http://gitlab:80/-/metrics` из Docker-сети.
-
-## 6. Ручные действия и что приложить к сдаче
-
-Автоматизированы compose-сервисы, импорт realm, конфигурация nginx, provisioning Grafana/Prometheus, регистрация static runner и установка dynamic runner через Helm script. Ручными остаются действия, которые требуют пользовательских credentials или локальной инфраструктуры:
-
-1. создать `.env`, поменять пароли и сгенерировать сертификат;
-2. добавить домены в hosts и доверить локальный CA;
-3. создать два runner в GitLab UI и передать их `glrt-` токены в конфигурацию;
-4. подготовить Kubernetes cluster и выполнить setup script;
-5. запустить несколько pipeline и снять реальные скриншоты.
-
-Скриншоты, которые нужно добавить в отчёт после запуска:
-
-- Keycloak login при входе в GitLab;
-- Keycloak login при входе в Grafana;
-- `403` для `/admin` с IP вне доверенной сети;
-- `429` при превышении rate limit;
-- pipeline с заданиями static и dynamic;
-- временные Kubernetes job-pod во время параллельной нагрузки;
-- Grafana dashboard с поступающими метриками.
-
-Не добавляй фиктивные скриншоты: это должны быть результаты реального запуска на твоей машине.
-
-## 7. Остановка и удаление данных
-
-```bash
-cd infra
-docker compose down
-```
-
-Чтобы удалить также volumes (GitLab data, Grafana и т.д.; операция необратима):
-
-```bash
-docker compose down -v
-```
+Таким образом, поставленные цели лабораторной работы достигнуты. Полученная инфраструктура демонстрирует основные принципы построения современной DevOps-среды: автоматизацию процессов, централизованное управление доступом, безопасность и наблюдаемость.
