@@ -20,20 +20,22 @@ services:
     image: ${GITLAB_IMAGE:-gitlab/gitlab-ce:latest}
     hostname: gitlab.example.local
     environment:
-      GITLAB_ROOT_PASSWORD: ${GITLAB_ROOT_PASSWORD:?Set GITLAB_ROOT_PASSWORD in infra/.env}
-      GITLAB_OIDC_CLIENT_SECRET: ${GITLAB_OIDC_CLIENT_SECRET:?Set GITLAB_OIDC_CLIENT_SECRET in infra/.env}
+      # Убрали GITLAB_ROOT_PASSWORD отсюда, чтобы не было конфликтов
+      GITLAB_OIDC_CLIENT_SECRET: ${GITLAB_OIDC_CLIENT_SECRET:-change_me_gitlab_secret}
+      
       GITLAB_OMNIBUS_CONFIG: |
         external_url 'https://gitlab.example.local'
+        
+        gitlab_rails['initial_root_password'] = 'SuperSecretPassword123'
+        
         letsencrypt['enable'] = false
-        nginx['listen_port'] = 80
-        nginx['listen_https'] = false
-        nginx['redirect_http_to_https'] = false
-        gitlab_rails['initial_root_password'] = ENV['GITLAB_ROOT_PASSWORD']
+        gitlab_rails['nginx']['listen_https'] = false
+        gitlab_rails['nginx']['listen_port'] = 80
+        gitlab_rails['nginx']['redirect_http_to_https'] = false
         gitlab_rails['registry_enabled'] = true
         registry_external_url 'https://registry.example.local'
-        registry['enable'] = true
+        registry['nginx']['enable'] = false
         registry['registry_http_addr'] = '0.0.0.0:5000'
-        registry_nginx['enable'] = false
         prometheus['enable'] = true
         prometheus['listen_address'] = '0.0.0.0:9090'
         gitlab_rails['monitoring_whitelist'] = ['172.30.0.0/24']
@@ -63,7 +65,6 @@ services:
       - gitlab-config:/etc/gitlab
       - gitlab-logs:/var/log/gitlab
       - gitlab-data:/var/opt/gitlab
-      - ./gitlab/certs:/etc/gitlab/trusted-certs:ro
     shm_size: "256m"
     networks: [lab-net]
     extra_hosts:
